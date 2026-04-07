@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: text-embeddings-inference
+  labels:
+    app: tei
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: tei
+  template:
+    metadata:
+      labels:
+        app: tei
+    spec:
+      containers:
+        - name: tei
+          image: ghcr.io/huggingface/text-embeddings-inference:turing-1.5 # Or specific tag for Ampere/Turing (RTX 2070 is Turing usually)
+          args:
+            [
+              "--model-id",
+              "sentence-transformers/all-MiniLM-L6-v2",
+              "--port",
+              "8080",
+            ]
+          resources:
+            limits:
+              nvidia.com/gpu: 1
+          ports:
+            - containerPort: 8080
+          volumeMounts:
+            - name: model-cache
+              mountPath: /data
+      volumes:
+        - name: model-cache
+          emptyDir: {} # Can be replaced with persistent volume (PVC)
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tei-service
+spec:
+  selector:
+    app: tei
+  ports:
+    - protocol: TCP
+      port: 8080
+      targetPort: 8080

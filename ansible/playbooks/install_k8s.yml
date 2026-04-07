@@ -1,0 +1,34 @@
+---
+- name: Install K3s (Lightweight Kubernetes) on K8s Node
+  hosts: k8s_nodes
+  become: yes
+  tasks:
+    - name: Install K3s via simple script
+      shell: curl -sfL https://get.k3s.io | sh -
+      args:
+        creates: /usr/local/bin/k3s
+
+    - name: Ensure K3s is running
+      systemd:
+        name: k3s
+        state: started
+        enabled: yes
+
+    - name: Fetch kubeconfig to local machine
+      fetch:
+        src: /etc/rancher/k3s/k3s.yaml
+        dest: ../../k3s-kubeconfig.yaml
+        flat: yes
+
+    # Note: To utilize the RTX 2070 GPU passed via KVM, the node must also have the NVIDIA drivers and nvidia-container-toolkit installed.
+    # The NVIDIA GPU Operator is typically installed via Helm inside the cluster afterwards.
+    - name: Install NVIDIA Drivers and Toolkit (Prerequisite for GPU Operator)
+      shell: |
+        ubuntu-drivers autoinstall
+        distribution=$(. /etc/os-release;echo $ID$VERSION_ID)
+        curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey | sudo gpg --dearmor -o /usr/share/keyrings/nvidia-container-toolkit-keyring.gpg
+        curl -s -L https://nvidia.github.io/libnvidia-container/$distribution/libnvidia-container.list | sed 's#deb https://#deb [signed-by=/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg] https://#g' | sudo tee /etc/apt/sources.list.d/nvidia-container-toolkit.list
+        apt-get update
+        apt-get install -y nvidia-container-toolkit
+      args:
+        creates: /usr/bin/nvidia-container-toolkit

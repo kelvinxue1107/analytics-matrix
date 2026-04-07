@@ -1,0 +1,24 @@
+version: "2"
+log-pipeline:
+  source:
+    http:
+      port: 2021 # Endpoint for Alloy to push logs
+  processor:
+    - text_embedding:
+        model: "sentence-transformers/all-MiniLM-L6-v2"
+        endpoint: "http://tei-service:8080" # Points to the local TEI k8s service
+        field: "message" # Field to embed
+        target_field: "message_embedding"
+  sink:
+    - opensearch:
+        hosts: ["http://192.168.122.11:9200"] # The IP of the VM OpenSearch node
+        index: "logs-embedded-%{+YYYY.MM.dd}"
+
+metric-pipeline:
+  source:
+    otel_metrics_source:
+      port: 2189 # Standard OTel GRPC port for metrics
+  sink:
+    - opensearch:
+        hosts: ["http://192.168.122.11:9200"]
+        index: "metrics-%{+YYYY.MM.dd}"

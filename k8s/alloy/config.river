@@ -1,0 +1,48 @@
+// Alloy config to collect metrics/logs and forward to OpenSearch Data Prepper
+
+logging {
+  level = "info"
+}
+
+// 1. Collect K8s Container Logs
+loki.source.kubernetes "containers" {
+  forward_to = [otelcol.receiver.loki.default.receiver]
+}
+
+// Convert Loki logs to OTel format
+otelcol.receiver.loki "default" {
+  output {
+    logs = [otelcol.exporter.otlphttp.data_prepper_logs.input]
+  }
+}
+
+// Forward to Data Prepper Logs Pipeline (Port 2021)
+otelcol.exporter.otlphttp "data_prepper_logs" {
+  client {
+    endpoint = "http://data-prepper-service:2021"
+  }
+}
+
+// 2. Collect K8s Metrics (Prometheus style)
+prometheus.scrape "k8s_metrics" {
+  targets = prometheus.exporter.unix.default.targets
+  forward_to = [otelcol.receiver.prometheus.default.receiver]
+}
+
+prometheus.exporter.unix "default" {
+  // node exporter config
+}
+
+// Convert Prom metrics to OTel format
+otelcol.receiver.prometheus "default" {
+  output {
+    metrics = [otelcol.exporter.otlpgrpc.data_prepper_metrics.input]
+  }
+}
+
+// Forward to Data Prepper Metrics Pipeline (Port 2189)
+otelcol.exporter.otlpgrpc "data_prepper_metrics" {
+  client {
+    endpoint = "http://data-prepper-service:2189"
+  }
+}

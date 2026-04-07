@@ -1,0 +1,58 @@
+---
+- name: Provision VMs on KVM Libvirt
+  hosts: kvm_host
+  become: yes
+  vars:
+    libvirt_pool_dir: /var/lib/libvirt/images
+    base_image_url: https://cloud-images.ubuntu.com/jammy/current/jammy-server-cloudimg-amd64.img
+    base_image_name: jammy-server-cloudimg-amd64.img
+    vm_configs:
+      - name: aiops-k8s-node
+        vcpus: 4
+        memory: 16384 # 16GB
+        disk_size: 50G
+        gpu_passthrough: true # Intended for the NVIDIA RTX 2070
+      - name: aiops-os-node
+        vcpus: 4
+        memory: 16384 # 16GB
+        disk_size: 100G
+        gpu_passthrough: false
+
+  tasks:
+    - name: Ensure base cloud image is downloaded
+      get_url:
+        url: "{{ base_image_url }}"
+        dest: "{{ libvirt_pool_dir }}/{{ base_image_name }}"
+        mode: "0644"
+
+    - name: Create backing disks for VMs
+      command: qemu-img create -f qcow2 -b {{ libvirt_pool_dir }}/{{ base_image_name }} -F qcow2 {{ libvirt_pool_dir }}/{{ item.name }}.qcow2 {{ item.disk_size }}
+      args:
+        creates: "{{ libvirt_pool_dir }}/{{ item.name }}.qcow2"
+      loop: "{{ vm_configs }}"
+
+    - name: Validate Libvirt is installed
+      package:
+        name:
+          - libvirt-clients
+          - libvirt-daemon-system
+          - virtinst
+        state: present
+
+    # Further cloud-init seeding and virt-install commands would go here
+    # Example logic using virt-install pointing to the disks created above...
+    - name: Define and start VMs via virt-install
+      shell: |
+        virt-install \
+        --name {{ item.name }} \
+        --vcpus {{ item.vcpus }} \
+        --memory {{ item.memory }} \
+        --disk path={{ libvirt_pool_dir }}/{{ item.name }}.qcow2,device=disk,bus=virtio \
+        --os-variant ubuntu22.04 \
+        --network network=default,model=virtio \
+        --graphics none \
+        --import \
+        --noautoconsole
+      args:
+        creates: /etc/libvirt/qemu/{{ item.name }}.xml
+      loop: "{{ vm_configs }}"

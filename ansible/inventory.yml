@@ -1,0 +1,16 @@
+all:
+  children:
+    kvm_host:
+      hosts:
+        local_kvm:
+          ansible_connection: local
+    k8s_nodes:
+      hosts:
+        aiops-k8s-node:
+          ansible_host: 192.168.122.10 # Adjust with actual VM IP
+          ansible_user: deploy
+    opensearch_nodes:
+      hosts:
+        aiops-os-node:
+          ansible_host: 192.168.122.11 # Adjust with actual VM IP
+          ansible_user: deploy

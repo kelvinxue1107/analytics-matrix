@@ -1,0 +1,87 @@
+---
+- name: Install OpenSearch on VM
+  hosts: opensearch_nodes
+  become: yes
+  vars:
+    opensearch_version: "2.12.0" # Adjust to latest stable
+  tasks:
+    - name: Set vm.max_map_count for OpenSearch
+      sysctl:
+        name: vm.max_map_count
+        value: 262144
+        state: present
+        reload: yes
+
+    - name: Install required dependencies
+      apt:
+        name:
+          - curl
+          - apt-transport-https
+          - gnupg
+        state: present
+        update_cache: yes
+
+    - name: Download OpenSearch Tarball
+      get_url:
+        url: "https://artifacts.opensearch.org/releases/bundle/opensearch/{{ opensearch_version }}/opensearch-{{ opensearch_version }}-linux-x64.tar.gz"
+        dest: "/tmp/opensearch.tar.gz"
+
+    - name: Extract OpenSearch
+      unarchive:
+        src: "/tmp/opensearch.tar.gz"
+        dest: "/opt/"
+        remote_src: yes
+        creates: "/opt/opensearch-{{ opensearch_version }}/bin/opensearch"
+
+    - name: Create opensearch user
+      user:
+        name: opensearch
+        system: yes
+        home: "/opt/opensearch-{{ opensearch_version }}"
+
+    - name: Set permissions
+      file:
+        path: "/opt/opensearch-{{ opensearch_version }}"
+        owner: opensearch
+        group: opensearch
+        recurse: yes
+
+    - name: Configure opensearch.yml (Basic Single Node)
+      copy:
+        dest: "/opt/opensearch-{{ opensearch_version }}/config/opensearch.yml"
+        content: |
+          cluster.name: aiops-cluster
+          node.name: {{ inventory_hostname }}
+          discovery.type: single-node
+          network.host: 0.0.0.0
+          plugins.security.disabled: true # For internal demo/dev. Enable in production.
+
+    - name: Create Systemd Service for OpenSearch
+      copy:
+        dest: /etc/systemd/system/opensearch.service
+        content: |
+          [Unit]
+          Description=OpenSearch
+          Wants=network-online.target
+          After=network-online.target
+
+          [Service]
+          Type=simple
+          User=opensearch
+          Group=opensearch
+          Environment=OPENSEARCH_HOME=/opt/opensearch-{{ opensearch_version }}
+          WorkingDirectory=/opt/opensearch-{{ opensearch_version }}
+          ExecStart=/opt/opensearch-{{ opensearch_version }}/bin/opensearch
+          Restart=always
+          LimitNOFILE=65535
+          LimitMEMLOCK=infinity
+
+          [Install]
+          WantedBy=multi-user.target
+
+    - name: Enable and start OpenSearch
+      systemd:
+        name: opensearch
+        enabled: yes
+        state: restarted
+        daemon_reload: yes

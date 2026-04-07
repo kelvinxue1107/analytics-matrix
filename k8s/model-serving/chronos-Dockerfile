@@ -1,0 +1,14 @@
+FROM python:3.9-slim
+
+WORKDIR /app
+
+# Install dependencies required for Chronos
+RUN pip install --no-cache-dir fastapi uvicorn pydantic torch transformers accelerate chronos-forecasting
+
+# Copy the server script
+COPY chronos-fastapi.py .
+
+EXPOSE 8000
+
+# Run the API
+CMD ["uvicorn", "chronos-fastapi:app", "--host", "0.0.0.0", "--port", "8000"]

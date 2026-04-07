@@ -1,0 +1,38 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: grafana-alloy
+  labels:
+    app: alloy
+spec:
+  selector:
+    matchLabels:
+      app: alloy
+  template:
+    metadata:
+      labels:
+        app: alloy
+    spec:
+      containers:
+        - name: alloy
+          image: grafana/alloy:latest
+          args:
+            [
+              "run",
+              "--server.http.listen-addr=0.0.0.0:12345",
+              "/etc/alloy/config.river",
+            ]
+          ports:
+            - containerPort: 12345
+          volumeMounts:
+            - name: config-volume
+              mountPath: /etc/alloy
+            - name: varlog
+              mountPath: /var/log
+      volumes:
+        - name: config-volume
+          configMap:
+            name: alloy-config
+        - name: varlog
+          hostPath:
+            path: /var/log

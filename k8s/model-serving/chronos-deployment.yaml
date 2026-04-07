@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chronos-api
+  labels:
+    app: chronos
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: chronos
+  template:
+    metadata:
+      labels:
+        app: chronos
+    spec:
+      containers:
+        - name: chronos
+          image: custom/chronos-api:latest # Assumes the Dockerfile is built and pushed
+          ports:
+            - containerPort: 8000
+          resources:
+            limits:
+              nvidia.com/gpu: 1
+          volumeMounts:
+            - name: hf-cache
+              mountPath: /root/.cache/huggingface
+      volumes:
+        - name: hf-cache
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: chronos-service
+spec:
+  selector:
+    app: chronos
+  ports:
+    - protocol: TCP
+      port: 8000
+      targetPort: 8000

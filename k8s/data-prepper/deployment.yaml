@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: data-prepper
+  labels:
+    app: data-prepper
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: data-prepper
+  template:
+    metadata:
+      labels:
+        app: data-prepper
+    spec:
+      containers:
+        - name: data-prepper
+          image: opensearchproject/data-prepper:latest
+          ports:
+            - containerPort: 2021 # Log ingestion
+            - containerPort: 2189 # OTel metrics
+          volumeMounts:
+            - name: config-volume
+              mountPath: /usr/share/data-prepper/pipelines
+      volumes:
+        - name: config-volume
+          configMap:
+            name: data-prepper-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: data-prepper-service
+spec:
+  selector:
+    app: data-prepper
+  ports:
+    - name: logs
+      protocol: TCP
+      port: 2021
+      targetPort: 2021
+    - name: metrics
+      protocol: TCP
+      port: 2189
+      targetPort: 2189
